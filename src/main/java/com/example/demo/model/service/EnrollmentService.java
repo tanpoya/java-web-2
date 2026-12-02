@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import com.example.demo.model.domain.Enrollment;
@@ -48,8 +49,12 @@ public class EnrollmentService {
         Member member = memberRepository.findByUsername(username)
                 .orElseThrow(() -> new IllegalStateException("회원이 존재하지 않습니다."));
         for (Long postId : postIds) {
-            Post post = postRepository.findById(postId)
+            // Post post = postRepository.findById(postId)
+            Post post = postRepository.findByIdForUpdate(postId) // [13주차] 단계 3 : 잠그고 읽는다 (다른 신청은 줄 서서 기다린다)
                     .orElseThrow(() -> new IllegalStateException("삭제된 모집글이 바구니에 있습니다."));
+            if (!post.isRecruit()) { // [13주차] 단계 1 : API 는 화면(담기 버튼)을 거치지 않는다 → 서버에서 다시 검사
+                throw new IllegalStateException("모집글이 아닙니다 : " + post.getTitle());
+            }
             if (enrollmentRepository.existsByMemberAndPost(member, post)) {
                 throw new IllegalStateException("이미 신청한 모집글입니다 : " + post.getTitle());
             }
@@ -60,7 +65,12 @@ public class EnrollmentService {
             enrollment.setMember(member);
             enrollment.setPost(post);
             enrollment.setCreatedAt(LocalDateTime.now());
-            enrollmentRepository.save(enrollment); // ① INSERT 신청 내역
+            try {
+                enrollmentRepository.save(enrollment); // ① INSERT 신청 내역
+            } catch (DataIntegrityViolationException e) { // [13주차] 단계 4 : UNIQUE 위반 = 같은 신청이 동시에 들어왔다
+                throw new IllegalStateException("이미 신청한 모집글입니다 : " + post.getTitle());
+            }
+
             post.setAppliedCount(post.getAppliedCount() + 1);
             postRepository.save(post); // ② UPDATE 신청 인원 + 1 (남은 자리 - 1)
             // messagingTemplate.convertAndSend("/topic/seats", SeatMessage.from(post)); //
