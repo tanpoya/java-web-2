@@ -1,8 +1,102 @@
 # 자바웹프로그래밍(2) - 포트폴리오 프로젝트
 
+개인 포트폴리오 메인 화면에 **회원 · 권한 · 게시판 · 특강/스터디 신청 · 실시간 알림 · 선착순 신청**을 붙인 Spring Boot 웹 애플리케이션이다.
+2학기 2 ~ 13주차 수업 실습과 연습문제를 모두 구현했고, 수업 밖에서 **반응형 웹 · 라이트/다크 디자인 · 넓은 화면 여백 활용**을 더했다.
+
 Spring Boot 4.1 · Java 25 · Thymeleaf · Spring Data JPA · MySQL · Spring Security · WebSocket(STOMP)
 
-## 핵심 요약
+## 목차
+
+1. [전체 요약](#전체-요약) — 한눈에 보기 · 기술 스택 · 실행 방법 · 프로젝트 구조 · 화면과 API
+2. [주차별 연습문제 요약](#주차별-연습문제-요약) · [수업 밖 개선 요약](#수업-밖-개선-요약) · [주차별 핵심 개념 정리](#주차별-핵심-개념-정리)
+3. 주차별 자세한 기록 : [2](#2주차---url-매핑과-컨트롤러) · [3](#3주차---포트폴리오-수정) · [4](#4주차---사용자-정보-출력) · [5](#5주차---로그인-기능-개선) · [6](#6주차---권한-관리-개선) · [7](#7주차---rest-api-개선) · [9](#9주차---게시판-crud) · [10](#10주차---페이징--검색--댓글) · [11](#11주차---신청-바구니와-트랜잭션) · [12](#12주차---websocket-실시간-알림) · [13](#13주차---동시성-제어와-선착순-신청)
+4. 수업 밖 개선 기록 : [반응형 웹](#반응형-웹) · [처음 · 끝 페이지 버튼](#게시판-개선---처음--끝-페이지-버튼) · [디자인 개편 · 여백 활용](#디자인-개편-라이트--다크-모드)
+5. [작업 기록](#작업-기록) · [문제 해결 기록](#문제-해결-기록)
+
+---
+
+## 전체 요약
+
+### 한눈에 보기
+
+| 영역 | 할 수 있는 일 |
+| ---- | ------------- |
+| 포트폴리오 | 메인 화면(소개 · 기술 · 프로젝트 · 연락처), 기술 상세 페이지 4개 |
+| 회원 | 회원가입(BCrypt 암호화 · 비밀번호 확인), 로그인 · 로그인 상태 유지(7일), 내 정보 |
+| 권한 | USER · MANAGER · ADMIN, 관리자 회원 관리(권한 변경 · 삭제, 관리자 본인 보호) — 서버 화면과 REST API 두 가지 |
+| 게시판 | 글 CRUD(본인 · 관리자만 수정/삭제), 조회수, 내가 쓴 글, 페이징(처음 · 끝 버튼), 제목+내용 / 작성자 검색, 댓글 |
+| 특강 · 스터디 신청 | 모집글(정원 · 포스터 업로드), 신청 바구니 → 한 번에 확정(트랜잭션), 신청 취소, 신청자 있는 글 · 회원 삭제 막기 |
+| 실시간 | 남은 자리 실시간 갱신(WebSocket), 내 글에 신청 · 취소 · 댓글 알림, 최근 알림 목록 |
+| 선착순 | 30명이 동시에 신청해도 정원 · 중복이 정확(비관적 잠금 + UNIQUE), 여러 글을 함께 신청해도 교착 상태 없음(잠그는 순서) |
+| 화면 | 휴대폰 ~ 넓은 모니터 반응형, 라이트 · 다크 모드, 넓은 화면 여백에 빠른 메뉴 · 위젯 · 움직이는 배경 빛 |
+
+### 기술 스택
+
+| 구분 | 사용 기술 |
+| ---- | --------- |
+| 서버 | Java 25, Spring Boot 4.1 (Web MVC · Data JPA · Security · WebSocket), Lombok, DevTools |
+| DB | MySQL 8 (`ddl-auto=update`로 테이블 자동 생성 · 변경) |
+| 화면 | Thymeleaf + Spring Security 확장(`sec:authorize`), Bootstrap 5.1, Bootstrap Icons, 템플릿 TemplateMo 578 First Portfolio |
+| 실시간 | STOMP over WebSocket (`/ws`, `/topic/seats`, `/user/queue/notifications`), `@TransactionalEventListener` |
+| 스크립트 | 순수 JavaScript (`theme.js` · `realtime.js` · `rush.js`). 외부 라이브러리는 STOMP 클라이언트와 템플릿의 jQuery뿐 |
+| 정적 파일 | 내용 해시 주소(`/css/theme-<해시>.css`)로 브라우저가 옛 파일을 쓰지 않게 |
+
+### 실행 방법
+
+1. MySQL에 `spring` 데이터베이스를 만든다. 테이블은 서버가 처음 뜰 때 자동으로 만들어진다.
+2. `src/main/resources/application-secret.properties`를 만든다. **GitHub에 올리지 않는 파일**이다(`.gitignore`).
+   ```properties
+   spring.datasource.username=DB아이디
+   spring.datasource.password=DB비밀번호
+   ```
+3. `demo` 폴더에서 실행한다 : `./mvnw spring-boot:run` (Windows : `.\mvnw.cmd spring-boot:run`) → http://localhost:8080
+4. 처음 관리자는 회원가입 후 DB에서 그 회원의 `role`을 `ADMIN`으로 바꾼다. 그다음부터는 관리자 화면에서 다른 회원의 권한을 바꿀 수 있다.
+5. 13주차 동시 신청 실험 : 로그인 후 `/rush.html`. 테스트 회원 `user01 ~ user30`은 수업 제공 SQL로 만든다.
+
+### 프로젝트 구조
+
+```text
+demo/src/main/java/com/example/demo
+├─ config       SecurityConfig(URL 권한 · 폼 로그인 · Basic 인증 · remember-me) · WebConfig(업로드 폴더) · WebSocketConfig
+├─ controller   화면 : DemoController · MemberController · AdminController · BoardController · CommentController · CartController
+│               API  : MemberApiController · AdminApiController · PostApiController · EnrollmentApiController
+│               공통 : ApiExceptionHandler (API 오류 → 400 / 409 JSON)
+└─ model
+   ├─ domain      Member · Post · Comment · Enrollment(UNIQUE member_id + post_id) · TestDB
+   ├─ dto         MemberForm · PostForm · MemberResponse · RoleRequest · SeatMessage · Notification · RecruitSummary
+   ├─ repository  JpaRepository + 이름 규칙 조회 · JPQL · Pageable · @Lock(FOR UPDATE)
+   └─ service     MemberService · PostService · CommentService · EnrollmentService(신청 · 취소 · 잠금) · FileStore · RealtimeNotifier
+
+demo/src/main/resources
+├─ templates    index · login · signup · mypage · testdb · cart · board/(list · detail · form) · admin/(members · members-api) · error/(403 · 404 · 413) · error.html
+├─ static/css   templatemo · board · admin · auth (반응형) · theme (라이트/다크 · 여백 · 구석 버튼)
+├─ static/js    realtime.js (실시간) · theme.js (모드 · 빠른 메뉴 · 위젯 · 빛 조절 · 맨 위로) · rush.js (동시 신청 실험)
+└─ application.properties   (+ application-secret.properties : DB 계정, 올리지 않음)
+```
+
+### 화면과 API
+
+| 주소 | 누가 | 하는 일 |
+| ---- | ---- | ------- |
+| `/` · `/hello` · `/hello2` · `/detailed_*.html` | 누구나 | 포트폴리오 메인 · 연습 화면 · 기술 상세 |
+| `/login` · `/signup` | 누구나 | 로그인(로그인 상태 유지) · 회원가입 |
+| `/mypage` | 로그인 | 내 정보 · 내 권한 확인 |
+| `/testdb` | ADMIN · MANAGER | DB 연동 연습 표 |
+| `/admin/members` · `/admin/members-api` | ADMIN | 회원 관리 (서버가 만든 화면 / JSON API를 쓰는 화면) |
+| `/board` · `/board/{id}` | 누구나 | 글 목록(페이징 · 검색) · 상세(조회수 · 댓글 · 모집 정보) |
+| `/board/write` · `/board/my` · `/board/{id}/edit` · `/board/{id}/delete` | 로그인 (수정 · 삭제는 본인 · 관리자) | 글쓰기(포스터 · 정원) · 내가 쓴 글 · 수정 · 삭제 |
+| `/board/{id}/comments` · `/board/{id}/comments/{cid}/delete` | 로그인 | 댓글 쓰기 · 삭제 |
+| `/cart` · `/cart/{id}` · `/cart/confirm` · `/cart/enrollments/{id}/cancel` | 로그인 | 신청 바구니 · 담기 · 확정 · 취소 |
+| `GET /api/hello` · `GET /api/posts/recruiting` | 누구나 | 연습 API · 모집 중인 글(위젯용) |
+| `GET /api/me` | 로그인 | 내 정보 JSON |
+| `GET · POST /api/admin/members` · `GET · PATCH · DELETE /api/admin/members/{id}` | ADMIN | 회원 조회 · 검색(`?keyword=`) · 등록 · 권한 변경 · 삭제 |
+| `POST /api/enrollments?postIds=…` | 로그인 (Basic 인증) | 선착순 신청 (200 성공 · 409 마감/중복 · 401) |
+| `/ws` | 누구나 | WebSocket 연결 (남은 자리 · 개인 알림) |
+| `/rush.html` | 로그인 | 30명 동시 신청 실험 화면 |
+
+---
+
+## 주차별 연습문제 요약
 
 | 주차 | 주제 | 연습문제 / 개선 | 핵심 구현 |
 | ---- | ---- | --------------- | --------- |
@@ -16,13 +110,42 @@ Spring Boot 4.1 · Java 25 · Thymeleaf · Spring Data JPA · MySQL · Spring Se
 | [10주차](#10주차---페이징--검색--댓글) | 페이징 · 검색 · 댓글 | 내가 쓴 글 페이징, 작성자 검색 (+ 댓글 넘침 수정) | `Pageable`, JPQL `searchByWriter()`, `overflow-wrap` |
 | [11주차](#11주차---신청-바구니와-트랜잭션) | 파일 업로드 · 트랜잭션 | 신청 취소, 삭제 정리 | `@Transactional` + 변경 감지, `exists...()` 검사 |
 | [12주차](#12주차---websocket-실시간-알림) | WebSocket 실시간 알림 | 취소 실시간, 댓글 알림 | 이벤트 발행, `write()`에 `@Transactional` |
+| [13주차](#13주차---동시성-제어와-선착순-신청) | 동시성 · 선착순 | 잠그는 순서 (교착 상태 없애기) | `FOR UPDATE` + UNIQUE, `TreeSet`으로 번호 순 잠금 |
 
-- **상태** : 2 ~ 12주차 연습문제 모두 완료. 2026-11-25에 서버를 띄워 주차별로 다시 확인했다 (서버 로그 ERROR 0건).
+- **상태** : 2 ~ 13주차 연습문제 모두 완료. 2026-11-25에 서버를 띄워 주차별로 다시 확인했다(서버 로그 ERROR 0건). 13주차는 2026-12-02에 30명 동시 요청으로 확인했다(고치기 전 500 × 15 → 고친 뒤 0).
 - **작업 규칙** : 기존 코드는 지우지 않고 주석으로 남긴 뒤, 새 코드에 `[N주차 연습문제]` 표시를 붙였다.
 - **주의** : DB 비밀번호는 `application-secret.properties`에만 두고 GitHub에 올리지 않는다.
-- **반응형 웹** : 6단계 모두 완료. 휴대폰(320 ~ 414px)에서 모든 화면이 가로 스크롤 없이 보인다 → [반응형 웹](#반응형-웹)
-- **디자인 개편** : 4단계 모두 완료. 모든 화면에 라이트 · 다크 모드 (왼쪽 아래 버튼) → [디자인 개편](#디자인-개편-라이트--다크-모드)
-- 막혔던 문제와 해결 방법은 맨 아래 [문제 해결 기록](#문제-해결-기록)에 모았다.
+
+## 수업 밖 개선 요약
+
+| 작업 | 내용 | 핵심 |
+| ---- | ---- | ---- |
+| [반응형 웹](#반응형-웹) (6단계) | 휴대폰(320 ~ 414px) · 태블릿 · PC의 모든 화면을 가로 스크롤 없이 | 표 → 카드 배치(CSS Grid), 휴대폰 메뉴, 공통 에러 화면(stack trace 숨김) |
+| [처음 · 끝 페이지 버튼](#게시판-개선---처음--끝-페이지-버튼) | 페이지 번호에 « 처음 · 끝 », 검색 · 내가 쓴 글에서도 유지 | 휴대폰은 아이콘 + 현재 ±1 페이지만 |
+| [디자인 개편](#디자인-개편-라이트--다크-모드) (4단계) | 참고 디자인(어두운 배경 · 민트→보라 그라데이션 · 알약 버튼)으로 전체 화면 개편 | `theme.css` 색 변수 + `data-theme`, 고른 모드는 `localStorage`에 기억 |
+| 넓은 화면 여백 | 1440px 이상 : 둥근 페이지 판 + 경계선, 천천히 움직이는 배경 빛(세기 · 속도 조절) | `@keyframes` + `playbackRate`, "동작 줄이기" 설정 존중 |
+| 여백 활용 | 왼쪽 빠른 메뉴(로그인 정보 · 바로가기), 오른쪽 위젯(모집 중 실시간 · 최근 알림), 맨 위로(읽은 위치 고리) | `/api/me` · `/api/posts/recruiting`, 좁은 화면은 구석 고정 버튼 |
+| 캐시 문제 해결 | CSS · JS를 바꿔도 브라우저가 옛 파일을 쓰던 문제 | `spring.web.resources.chain.strategy.content` (내용 해시 주소) |
+
+## 주차별 핵심 개념 정리
+
+| 주차 | 개념 | 한 줄 정리 | 이 프로젝트에서 |
+| ---- | ---- | ---------- | --------------- |
+| 2 | MVC · URL 매핑 | 요청 → 컨트롤러 → `Model` → 뷰(Thymeleaf). templates 파일은 주소로 직접 열 수 없다 | `DemoController` |
+| 4 | JPA · `ddl-auto` | 엔티티 필드를 바꾸면 테이블이 따라 바뀐다. 기본형 `int`는 null을 못 담아서 `Integer` | `TestDB`, `Post` |
+| 5 | 인증 · BCrypt | 비밀번호는 해시로 저장, 로그인은 `UserDetailsService` + `matches()`로 비교 | `MemberService`, `SecurityConfig` |
+| 6 | 인가 · 2중 잠금 | URL 규칙(`hasRole`) + 메서드 보안(`@PreAuthorize`). 메뉴 숨기기는 보안이 아니다 | `SecurityConfig`, `MemberService` |
+| 7 | REST · DTO · 상태 코드 | JSON 응답은 DTO로(비밀번호 노출 방지), 201 · 204 · 400 · 401 · 403 · 409 | `AdminApiController`, `ApiExceptionHandler` |
+| 9 | CRUD · 본인 확인 | 수정 · 삭제 전에 작성자를 확인하고, 아니면 `AccessDeniedException`(403) | `PostService.checkWriter()` |
+| 10 | 페이징 · 검색 · 연관관계 | `Pageable` → `LIMIT/OFFSET`, JPQL 파라미터 바인딩(SQL 인젝션 방지), `@ManyToOne` · `@OneToMany` + cascade | `PostRepository`, `Comment` |
+| 11 | 트랜잭션 · 변경 감지 | `@Transactional` = 전부 아니면 전무(롤백). 트랜잭션 안의 엔티티는 `save()` 없이도 커밋 때 UPDATE | `EnrollmentService.confirm()` · `cancel()` |
+| 11 | 파일 업로드 | `multipart/form-data`, 저장 이름은 서버가 정한다. 파일은 롤백되지 않아서 DB 성공 뒤에 삭제 | `FileStore`, `PostService.delete()` |
+| 12 | WebSocket · STOMP | 서버 → 브라우저로 밀어주기. `/topic`은 모두에게, `/user/queue`는 한 사람에게 | `WebSocketConfig`, `realtime.js` |
+| 12 | 커밋 뒤에 보내기 | `publishEvent` + `@TransactionalEventListener(AFTER_COMMIT)` → 롤백된 일은 알리지 않는다. 트랜잭션이 없으면 실행되지 않는다 | `RealtimeNotifier`, `CommentService.write()` |
+| 13 | 경쟁 상태 · 갱신 분실 | 읽기 → 검사 → 저장 사이의 틈에 다른 요청이 끼어든다 → 정원 초과 · 숫자 불일치 | 단계 2 실험 |
+| 13 | 비관적 잠금 | `@Lock(PESSIMISTIC_WRITE)` = `SELECT … FOR UPDATE`. 늦은 요청은 기다렸다가 최신 값으로 검사 | `PostRepository.findByIdForUpdate()` |
+| 13 | 스냅숏 읽기 · UNIQUE | 보통 SELECT는 트랜잭션 첫 조회 때의 "사진"을 본다 → 중복 검사가 뚫린다 → DB UNIQUE가 마지막 방어선 | `Enrollment`의 `@UniqueConstraint` |
+| 13 | 교착 상태 · 잠그는 순서 | 서로의 잠금을 기다리면 MySQL이 하나를 롤백(500) → 모두 같은 순서(번호 순)로 잠그면 생기지 않는다 | `confirm()`의 `TreeSet` |
 
 ---
 
@@ -477,6 +600,55 @@ if (!writer.equals(username)) { // 내 글의 신청을 내가 취소하면 생�
 | admin이 자기 글에 댓글     | 알림 없음                                                                                |
 
 > 참고 : 취소로 자리가 생겨도, 이미 열려 있던 상세 화면의 "신청 바구니에 담기" 버튼은 새로고침해야 나타난다. (표시만 실시간으로 바뀜)
+
+---
+
+## 13주차 - 동시성 제어와 선착순 신청
+
+수업 단계 1 ~ 4 (신청 API · 30명 동시 신청 · 비관적 잠금 `FOR UPDATE` · UNIQUE 제약)는 다른 PC에서 진행해 커밋 `13주차`로 올렸다. 이 PC의 DB에는 서버를 처음 띄울 때 `ddl-auto`가 UNIQUE 제약(`member_id, post_id`)을 추가했다.
+
+### 연습문제 - 잠그는 순서
+
+**문제** : 모집글 F · G(정원 30)를 함께 신청할 때, 홀수 번째 회원은 `F,G`, 짝수 번째 회원은 `G,F` 순서로 보내면 정원이 넉넉한데도 상당수가 **500(교착 상태)** 으로 실패한다.
+
+**원인** : `confirm()`은 받은 순서대로 모집글을 `findByIdForUpdate()`(잠그고 읽기)한다.
+
+| 요청 | 첫 번째 잠금 | 두 번째 잠금 |
+| ---- | ------------ | ------------ |
+| A (`F,G`) | F 🔒 | G를 기다림 ⏳ (B가 잡고 있음) |
+| B (`G,F`) | G 🔒 | F를 기다림 ⏳ (A가 잡고 있음) |
+
+서로 상대의 잠금을 기다리므로 영원히 끝나지 않는다 → MySQL이 알아채고 하나를 강제로 롤백 → `CannotAcquireLockException` → 500
+
+**바꾼 곳** : `model/service/EnrollmentService.java`의 `confirm()` (기존 줄은 주석)
+
+```java
+// for (Long postId : postIds) {
+Collection<Long> lockOrder = new TreeSet<>(postIds);   // 번호 작은 것부터 정렬
+for (Long postId : lockOrder) {
+    Post post = postRepository.findByIdForUpdate(postId)   // 모두 같은 순서로 잠근다
+    ...
+}
+// return postIds.size();
+return lockOrder.size();
+```
+
+**하는 일**
+
+- `TreeSet`은 넣는 순서와 상관없이 **값의 순서(번호 순)** 로 정렬된다 → `F,G`로 오든 `G,F`로 오든 항상 작은 번호부터 잠근다
+- 모두 같은 순서로 잠그면, 늦게 온 요청은 **첫 번째 잠금에서 줄만 서고** 다른 잠금을 쥔 채 기다리는 일이 없다 → 교착 상태가 생길 수 없다
+- 같은 번호가 두 번 와도(`F,F`) `Set`이라 하나로 합쳐진다 → 돌려주는 개수도 실제로 신청한 개수(`lockOrder.size()`)
+- 바구니 확정(11주차 `CartController`)도 같은 `confirm()`을 쓰므로 함께 적용된다
+
+**결과 확인** (확인용 회원 30명 · 정원 30 모집글 2개를 직접 만들어 실험하고 끝난 뒤 삭제. 실험 화면과 같이 짝수 번째는 거꾸로 보내는 Node 스크립트로 30개를 **같은 순간** 전송)
+
+| 실험 | 성공 | 거절 409 | 500 | DB 신청인원 · 실제 | 서버 로그 교착 |
+| ---- | ---- | -------- | --- | ------------------ | -------------- |
+| 고치기 전 (3번) | 15 · 15 · 16 | 0 | **15 · 15 · 14** | 15 · 15 (일치) | `Deadlock found` 132줄 |
+| 고친 뒤 (3번) | **30 · 30 · 30** | 0 | **0** | F 30 · 30, G 30 · 30 | 0줄 |
+
+- 고치기 전 500이 PPT 예시(7 ~ 13개)보다 많은 이유 : 브라우저는 한 사이트에 연결을 6개 정도만 열지만, Node 스크립트는 30개를 정말 동시에 보낸다
+- 수업 단계도 다시 확인 : 한 회원이 같은 글에 5번 동시 신청 → 200 × 1 · 409 × 4 · 중복 0 (UNIQUE), 30명이 정원 5 글에 동시 신청 → 200 × 5 · 409 × 25 · 500 × 0 (`FOR UPDATE`)
 
 ---
 
@@ -1044,6 +1216,27 @@ if (!writer.equals(username)) { // 내 글의 신청을 내가 취소하면 생�
 | 4 | "지우기" | "새 알림이 없습니다", 지우기 버튼 숨김 |
 | 5 | 새로고침 | 비어 있는 그대로 (저장값 `[]`) |
 
+### 여백 활용 ⑦ - 맨 위로 버튼 + 페이지 위치 고리
+
+**바꾼 곳** : `static/js/theme.js` · `static/css/theme.css` (HTML은 바꾸지 않음, **모든 화면 크기**에서 동작 — 긴 메인 화면은 휴대폰에서 더 필요하다)
+
+- 왼쪽 아래 모드 버튼 바로 위에 동그란 "↑" 버튼
+- 300px 넘게 내려오면 나타나고(`opacity` · `visibility` 전환), 맨 위에서는 숨는다
+- **위치 고리** : 버튼 둘레가 지금 읽은 만큼 민트 → 보라로 채워진다
+  - JS가 `스크롤 위치 ÷ (문서 높이 - 화면 높이)`를 계산해 CSS 변수 `--p`(0 ~ 100%)에 넣는다
+  - CSS : `conic-gradient(민트 0%, 보라 var(--p), 테두리색 var(--p))` → `--p`까지만 색이 칠해진 원
+  - 가운데 동그라미(`span`)가 고리 안쪽을 덮어 고리처럼 보인다
+- 스크롤 이벤트는 매우 자주 일어나므로 `requestAnimationFrame`으로 화면을 그릴 때 한 번만 계산, `{ passive: true }`로 스크롤을 막지 않는다고 알려 부드럽게
+- 클릭하면 `scrollTo({ top: 0, behavior: 'smooth' })`, "동작 줄이기"가 켜져 있으면 바로 이동
+- 마우스를 올리면 "맨 위로 (50%)"처럼 위치가 보인다
+
+**결과 확인** (메인 화면)
+
+| 화면 폭 | 맨 위 | 중간 | 맨 아래 | 버튼 클릭 |
+| ------- | ----- | ---- | ------- | --------- |
+| 1920px | 숨김, 0% | 보임, 50% | 보임, 100% | 맨 위(y=0)로, 다시 숨김 |
+| 375px | 숨김, 0% | 보임, 50% | 보임, 100% | 맨 위(y=0)로, 다시 숨김 |
+
 ### 여백 활용 ⑤-2 - 여백이 없을 때 "메뉴" 버튼으로 펼치기
 
 **문제** : 왼쪽 빠른 메뉴는 여백이 넉넉한 1860px 이상에서만 보여서, 노트북 · 태블릿 · 휴대폰에서는 쓸 수 없었다.
@@ -1137,27 +1330,6 @@ spring.web.resources.chain.strategy.content.paths=/**
 
 **결과 확인** : 게시판 · 메인의 css · js 9개 모두 해시 주소, 글꼴 200, 버튼 겹침 검사 다시 0건
 
-### 여백 활용 ⑦ - 맨 위로 버튼 + 페이지 위치 고리
-
-**바꾼 곳** : `static/js/theme.js` · `static/css/theme.css` (HTML은 바꾸지 않음, **모든 화면 크기**에서 동작 — 긴 메인 화면은 휴대폰에서 더 필요하다)
-
-- 왼쪽 아래 모드 버튼 바로 위에 동그란 "↑" 버튼
-- 300px 넘게 내려오면 나타나고(`opacity` · `visibility` 전환), 맨 위에서는 숨는다
-- **위치 고리** : 버튼 둘레가 지금 읽은 만큼 민트 → 보라로 채워진다
-  - JS가 `스크롤 위치 ÷ (문서 높이 - 화면 높이)`를 계산해 CSS 변수 `--p`(0 ~ 100%)에 넣는다
-  - CSS : `conic-gradient(민트 0%, 보라 var(--p), 테두리색 var(--p))` → `--p`까지만 색이 칠해진 원
-  - 가운데 동그라미(`span`)가 고리 안쪽을 덮어 고리처럼 보인다
-- 스크롤 이벤트는 매우 자주 일어나므로 `requestAnimationFrame`으로 화면을 그릴 때 한 번만 계산, `{ passive: true }`로 스크롤을 막지 않는다고 알려 부드럽게
-- 클릭하면 `scrollTo({ top: 0, behavior: 'smooth' })`, "동작 줄이기"가 켜져 있으면 바로 이동
-- 마우스를 올리면 "맨 위로 (50%)"처럼 위치가 보인다
-
-**결과 확인** (메인 화면)
-
-| 화면 폭 | 맨 위 | 중간 | 맨 아래 | 버튼 클릭 |
-| ------- | ----- | ---- | ------- | --------- |
-| 1920px | 숨김, 0% | 보임, 50% | 보임, 100% | 맨 위(y=0)로, 다시 숨김 |
-| 375px | 숨김, 0% | 보임, 50% | 보임, 100% | 맨 위(y=0)로, 다시 숨김 |
-
 ---
 
 ## 작업 기록
@@ -1207,3 +1379,11 @@ spring.web.resources.chain.strategy.content.paths=/**
 | 뒤로가기 하면 목록 조회수가 예전 값                            | 브라우저 bfcache → `pageshow` + `event.persisted`일 때 새로고침 (9주차 개선 ②)                                                                                      |
 | 긴 댓글이 카드 밖으로 넘침                                     | 공백 없는 글자는 줄바꿈 안 됨 → `overflow-wrap: anywhere` (10주차 개선)                                                                                             |
 | 댓글 알림 이벤트를 던졌는데 알림이 안 옴                       | `@TransactionalEventListener`는 트랜잭션이 있어야 실행 → `write()`에 `@Transactional` (12주차 ②)                                                                    |
+| 휴대폰에서 목록 표가 좁아지고 검색창이 카드 밖으로 넘침 | 표 5칸 · 고정 너비 그대로 → 768px 미만에서 표를 카드 배치로, 검색 입력칸은 `flex: 1 1 0; min-width: 0` (반응형 1단계) |
+| 메인 휴대폰 메뉴를 펼치면 첫 화면 말풍선이 메뉴를 덮음 | 말풍선 `z-index: 22` > 메뉴 `9` → `.navbar { z-index: 30 }` (반응형 4단계) |
+| 405 · 500 오류 화면에 자바 오류 내용(stack trace)이 그대로 나옴 | 공통 에러 화면이 없어 Whitelabel 페이지 + devtools → `templates/error.html` 추가 (반응형 6단계, 서버 재시작 필요) |
+| 로그인 · 내 정보의 동그라미 아이콘이 비어 보임 | 로컬 `bootstrap-icons.css`가 예전 버전이라 `bi-person-lock` 등이 없다 → 최신 아이콘 CDN 추가 |
+| 다크 모드에서 선택 상자 화살표 · 구분선이 안 보이거나 흰 줄로 보임 | 부트스트랩 · 반응형 CSS의 고정색 → `theme.css`에서 모드 색 변수로 덮어씀 (디자인 1 · 4단계) |
+| CSS · JS를 고쳤는데 화면이 그대로이거나 버튼이 겹쳐 보임 | 브라우저가 옛 CSS를 캐시로 쓰고 새 JS만 받음 → 리소스 주소에 내용 해시 (`spring.web.resources.chain.strategy.content`) |
+| 이 PC의 DB에 13주차 UNIQUE 제약이 없음 | 13주차 코드를 받은 뒤 서버를 띄운 적이 없었다 → 서버 시작 때 `ddl-auto`가 추가 (중복 줄이 있으면 조용히 실패하니 먼저 확인) |
+| 정원이 넉넉한데 여러 글 동시 신청에서 500 (`Deadlock found`) | 요청마다 잠그는 순서가 달라 서로 기다림 → `TreeSet`으로 번호 순 잠금 (13주차 연습문제) |

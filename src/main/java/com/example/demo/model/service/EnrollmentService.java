@@ -3,6 +3,7 @@ package com.example.demo.model.service;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.TreeSet; // [13주차 연습문제] 잠그는 순서 : 번호 순으로 정렬되는 Set
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -48,7 +49,13 @@ public class EnrollmentService {
         }
         Member member = memberRepository.findByUsername(username)
                 .orElseThrow(() -> new IllegalStateException("회원이 존재하지 않습니다."));
-        for (Long postId : postIds) {
+        // for (Long postId : postIds) {
+        // [13주차 연습문제] 잠그는 순서 : 모집글 번호를 작은 것부터 정렬(TreeSet)한 뒤 그 순서로 잠근다
+        // - 받은 순서 그대로 잠그면 A 는 F → G, B 는 G → F 로 잠가서 서로의 잠금을 기다리다 교착 상태(500)가 된다
+        // - 모두 같은 순서(번호 순)로 잠그면 늦게 온 사람은 첫 번째 잠금에서 줄만 서고, 교착이 생기지 않는다
+        // - TreeSet 은 같은 번호가 두 번 와도(F,F) 하나로 합친다
+        Collection<Long> lockOrder = new TreeSet<>(postIds);
+        for (Long postId : lockOrder) {
             // Post post = postRepository.findById(postId)
             Post post = postRepository.findByIdForUpdate(postId) // [13주차] 단계 3 : 잠그고 읽는다 (다른 신청은 줄 서서 기다린다)
                     .orElseThrow(() -> new IllegalStateException("삭제된 모집글이 바구니에 있습니다."));
@@ -84,7 +91,8 @@ public class EnrollmentService {
                         post.getId()));
             }
         }
-        return postIds.size();
+        // return postIds.size();
+        return lockOrder.size(); // [13주차 연습문제] 같은 번호가 두 번 와도 실제로 신청한 개수만
     }
 
     // [11주차 연습문제 ①] 신청 취소 : 신청 내역 삭제 + 신청 인원 - 1 을 한 트랜잭션으로
