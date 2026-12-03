@@ -8,10 +8,11 @@ Spring Boot 4.1 · Java 25 · Thymeleaf · Spring Data JPA · MySQL · Spring Se
 ## 목차
 
 1. [전체 요약](#전체-요약) — 한눈에 보기 · 기술 스택 · 실행 방법 · 프로젝트 구조 · 화면과 API
-2. [주차별 연습문제 요약](#주차별-연습문제-요약) · [수업 밖 개선 요약](#수업-밖-개선-요약) · [주차별 핵심 개념 정리](#주차별-핵심-개념-정리)
-3. 주차별 자세한 기록 : [2](#2주차---url-매핑과-컨트롤러) · [3](#3주차---포트폴리오-수정) · [4](#4주차---사용자-정보-출력) · [5](#5주차---로그인-기능-개선) · [6](#6주차---권한-관리-개선) · [7](#7주차---rest-api-개선) · [9](#9주차---게시판-crud) · [10](#10주차---페이징--검색--댓글) · [11](#11주차---신청-바구니와-트랜잭션) · [12](#12주차---websocket-실시간-알림) · [13](#13주차---동시성-제어와-선착순-신청)
-4. 수업 밖 개선 기록 : [반응형 웹](#반응형-웹) · [처음 · 끝 페이지 버튼](#게시판-개선---처음--끝-페이지-버튼) · [디자인 개편 · 여백 활용](#디자인-개편-라이트--다크-모드)
-5. [작업 기록](#작업-기록) · [문제 해결 기록](#문제-해결-기록)
+2. [화면 둘러보기](#화면-둘러보기) — 기능별 · 화면별 사진 (메인 · 회원 · 게시판 · 신청 · 실시간 · 선착순 · 관리자 · 넓은 화면)
+3. [주차별 연습문제 요약](#주차별-연습문제-요약) · [수업 밖 개선 요약](#수업-밖-개선-요약) · [주차별 핵심 개념 정리](#주차별-핵심-개념-정리)
+4. 주차별 자세한 기록 : [2](#2주차---url-매핑과-컨트롤러) · [3](#3주차---포트폴리오-수정) · [4](#4주차---사용자-정보-출력) · [5](#5주차---로그인-기능-개선) · [6](#6주차---권한-관리-개선) · [7](#7주차---rest-api-개선) · [9](#9주차---게시판-crud) · [10](#10주차---페이징--검색--댓글) · [11](#11주차---신청-바구니와-트랜잭션) · [12](#12주차---websocket-실시간-알림) · [13](#13주차---동시성-제어와-선착순-신청)
+5. 수업 밖 개선 기록 : [반응형 웹](#반응형-웹) · [처음 · 끝 페이지 버튼](#게시판-개선---처음--끝-페이지-버튼) · [디자인 개편 · 여백 활용](#디자인-개편-라이트--다크-모드)
+6. [작업 기록](#작업-기록) · [문제 해결 기록](#문제-해결-기록)
 
 ---
 
@@ -93,6 +94,100 @@ demo/src/main/resources
 | `POST /api/enrollments?postIds=…` | 로그인 (Basic 인증) | 선착순 신청 (200 성공 · 409 마감/중복 · 401) |
 | `/ws` | 누구나 | WebSocket 연결 (남은 자리 · 개인 알림) |
 | `/rush.html` | 로그인 | 30명 동시 신청 실험 화면 |
+
+---
+
+## 화면 둘러보기
+
+기능별 · 화면별 실제 화면이다. 모든 화면은 **라이트 / 다크 모드**(왼쪽 아래 ☀/☾ 버튼)와 **휴대폰 ~ 넓은 모니터**에서 동작한다. 사진 파일은 [`docs/images`](docs/images) 폴더에 있다.
+
+> 실시간 알림 · 선착순 실험 사진은 임시 회원과 임시 모집글로 찍은 뒤 삭제했다. 나머지는 실제 테스트 데이터 화면이다.
+
+### 1. 포트폴리오 메인
+
+| 로그인 전 · 라이트 모드 | 관리자 로그인 · 다크 모드 |
+| :---: | :---: |
+| <img src="docs/images/01-main-light.png" width="420" alt="메인 화면 라이트 모드"> | <img src="docs/images/02-main-dark.png" width="420" alt="메인 화면 다크 모드"> |
+| 메뉴 · 로그인 버튼 · 첫 화면 | 아이디 + 권한 배지(ADMIN), 관리자 메뉴 |
+
+| 소개 · 정보 구역 | 기술 카드 + 맨 위로 버튼(읽은 위치 고리) |
+| :---: | :---: |
+| <img src="docs/images/03-main-sections.png" width="420" alt="메인 소개 구역"> | <img src="docs/images/30-to-top.png" width="420" alt="맨 위로 버튼"> |
+
+| 기술 상세 페이지 (3주차) | 휴대폰 메뉴 (반응형 4단계) |
+| :---: | :---: |
+| <img src="docs/images/04-detail-page.png" width="420" alt="기술 상세 페이지"> | <img src="docs/images/27-mobile-main-menu.png" width="200" alt="휴대폰 메뉴"> |
+
+### 2. 회원 (5 · 6주차)
+
+| 로그인 (로그인 상태 유지) | 회원가입 (비밀번호 확인) | 내 정보 (DB 권한 · 세션 권한) |
+| :---: | :---: | :---: |
+| <img src="docs/images/05-login.png" width="280" alt="로그인"> | <img src="docs/images/06-signup.png" width="280" alt="회원가입"> | <img src="docs/images/15-mypage.png" width="280" alt="내 정보"> |
+
+### 3. 게시판 (9 · 10주차)
+
+| 글 목록 · 다크 모드 | 글 목록 · 라이트 모드 |
+| :---: | :---: |
+| <img src="docs/images/07-board-list-dark.png" width="420" alt="게시판 목록 다크"> | <img src="docs/images/08-board-list-light.png" width="420" alt="게시판 목록 라이트"> |
+| 모집 배지 · 댓글 수 · 조회수, 처음 · 이전 · 번호 · 다음 · 끝 | 같은 화면의 라이트 모드 |
+
+| 작성자 검색 (10주차 연습문제 ②) | 내가 쓴 글 (9주차 ② · 10주차 ①) |
+| :---: | :---: |
+| <img src="docs/images/09-board-search-writer.png" width="420" alt="작성자 검색"> | <img src="docs/images/10-board-my.png" width="420" alt="내가 쓴 글"> |
+| 검색 범위 선택 + 검색 결과 4페이지 | "전체 글 보기" 버튼 · 내 글만 10개씩 |
+
+| 글 상세 · 모집글 (11주차) | 글 상세 · 댓글 (10주차) | 글쓰기 (정원 · 포스터) |
+| :---: | :---: | :---: |
+| <img src="docs/images/11-board-detail-recruit.png" width="280" alt="모집글 상세"> | <img src="docs/images/12-board-detail-comment.png" width="280" alt="댓글"> | <img src="docs/images/13-board-write.png" width="280" alt="글쓰기"> |
+
+| 휴대폰 목록 (반응형 1단계) | 휴대폰 상세 (반응형 2단계) |
+| :---: | :---: |
+| <img src="docs/images/25-mobile-board.png" width="200" alt="휴대폰 목록"> | <img src="docs/images/26-mobile-detail.png" width="200" alt="휴대폰 상세"> |
+
+### 4. 특강 · 스터디 신청 (11주차)
+
+| 신청 바구니 + 내 신청 내역 (취소) | 휴대폰 (반응형 3단계) |
+| :---: | :---: |
+| <img src="docs/images/14-cart.png" width="520" alt="신청 바구니"> | <img src="docs/images/28-mobile-cart.png" width="200" alt="휴대폰 바구니"> |
+
+### 5. 실시간 알림 (12주차)
+
+| 다른 회원이 신청한 순간 | 최근 알림 · 모집 중 위젯 |
+| :---: | :---: |
+| <img src="docs/images/31-realtime-toast.png" width="420" alt="실시간 알림 토스트"> | <img src="docs/images/32-realtime-recent.png" width="420" alt="최근 알림"> |
+| 새로고침 없이 "남은 자리 4", 종 배지 1, 오른쪽 아래 알림 | 오른쪽 아래 🔔 버튼 : 모집 중 글(실시간 남은 자리) · 최근 알림 |
+
+### 6. 선착순 신청 · 동시성 (13주차)
+
+| `/rush.html` : 정원 5명 모집글에 30명이 같은 순간 신청 |
+| :---: |
+| <img src="docs/images/33-rush-result.png" width="640" alt="동시 신청 실험"> |
+| 성공 5 · 거절(409) 25 · 서버 오류 0 — 비관적 잠금(`FOR UPDATE`)으로 정원이 정확하다 |
+
+### 7. 관리자 (6 · 7주차)
+
+| 회원 관리 (서버 화면) | 회원 관리 (JSON API 화면) |
+| :---: | :---: |
+| <img src="docs/images/16-admin-members.png" width="420" alt="회원 관리"> | <img src="docs/images/17-admin-members-api.png" width="420" alt="회원 관리 API"> |
+| 통계 · 권한 변경 · 삭제 (본인은 보호) | fetch로 JSON을 주고받는 화면 + HTTP 요청 · 응답 기록 |
+
+| 휴대폰 회원 관리 (반응형 5단계) | `/testdb` (4주차) | 404 오류 화면 |
+| :---: | :---: | :---: |
+| <img src="docs/images/29-mobile-admin.png" width="200" alt="휴대폰 회원 관리"> | <img src="docs/images/18-testdb.png" width="300" alt="testdb"> | <img src="docs/images/19-error-404.png" width="300" alt="404"> |
+
+### 8. 넓은 화면 여백 활용
+
+| 1920px · 다크 : 둥근 페이지 판 · 왼쪽 빠른 메뉴 · 오른쪽 위젯 · 움직이는 배경 빛 |
+| :---: |
+| <img src="docs/images/21-wide-dark.png" width="760" alt="넓은 화면 다크"> |
+
+| 1920px · 라이트 : 배경 빛 세기 · 속도 조절 카드 |
+| :---: |
+| <img src="docs/images/22-wide-light-glow.png" width="760" alt="넓은 화면 라이트 빛 조절"> |
+
+| 여백이 없는 노트북 (1366px) : ☰ 빠른 메뉴 | 🔔 모집 중 · 최근 알림 |
+| :---: | :---: |
+| <img src="docs/images/23-laptop-dock-menu.png" width="420" alt="빠른 메뉴 버튼"> | <img src="docs/images/24-laptop-dock-widget.png" width="420" alt="위젯 버튼"> |
 
 ---
 
